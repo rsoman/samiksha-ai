@@ -99,7 +99,7 @@ prefix = "web/tests/"
 cwd = "web"
 files = ["*.feature", "*.test.ts"]
 install = ["npm", "ci"]
-command = ["npx", "vitest", "run", "{path}"]
+command = ["node", "node_modules/vitest/vitest.mjs", "run", "{path}"]
 junit = ["--reporter=junit", "--outputFile={junit}"]
 
 [[runners]]
@@ -108,7 +108,7 @@ prefix = "api/test/"
 cwd = "api"
 files = ["*.feature", "*.test.ts"]
 install = ["npm", "ci"]
-command = ["npx", "vitest", "run", "{path}"]
+command = ["node", "node_modules/vitest/vitest.mjs", "run", "{path}"]
 junit = ["--reporter=junit", "--outputFile={junit}"]
 
 [network]
