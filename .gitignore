@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Test reports
+report.xml
+
+# Settings and secrets: never commit these
+.env*
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# The example settings file holds only safe values, so it is kept
+!.env.example
