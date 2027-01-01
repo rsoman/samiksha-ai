@@ -1,0 +1,47 @@
+{
+  "name": "samiksha-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Samiksha AI api (NestJS and TypeScript)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "tsc -p tsconfig.build.json && node dist/main.js",
+    "lint": "eslint . && prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/config": "^12.1.2",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/platform-express": "^12.8.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/testing": "^12.8.0",
+    "@swc/core": "^1.16.32",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-import-x": "^4.20.5",
+    "prettier": "^3.10.3",
+    "quickpickle": "^1.12.0",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

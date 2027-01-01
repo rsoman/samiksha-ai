@@ -1,0 +1,9 @@
+/* Design tokens: the only place where colours, fonts and spacing are set. */
+:root {
+  --color-text: #1f2328;
+  --color-background: #ffffff;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --space-medium: 1rem;
+  --space-large: 2rem;
+  --content-width: 40rem;
+}
