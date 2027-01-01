@@ -32,7 +32,10 @@ Run these in `web/` or `api/`. CI runs the same commands on every pull request a
 npm run lint
 npm run typecheck
 npm test
+npm run build
 ```
+
+In `api/`, CI also starts the built api and checks that `/health` answers.
 
 To run one test file and write a JUnit report:
 
