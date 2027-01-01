@@ -78,6 +78,11 @@ The layers of the architecture rule, in each feature module:
 - **B** A column used to filter, join or sort gets an index in the same migration.
 - **B** Every call to an outside service has a timeout. Nothing blocking (synchronous file or crypto
   calls, heavy computing) runs while handling a request; work that takes seconds goes to a job.
+- **B** One exception to the job rule: a request may do work that takes seconds or minutes itself
+  when it streams its real progress to the client as each step starts (for example as server-sent
+  events), sends a keep-alive while it waits, ends with one final result or error, has a time limit
+  for the whole request, and stops its outside calls when the client disconnects. The project
+  records the choice and its time limits in an ADR, and each such route names that ADR.
 - **N** A cache sits behind an interface, and the PR says when its data goes stale.
 
 ## Tests
