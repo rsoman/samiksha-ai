@@ -1,0 +1,97 @@
+# vidhi project settings (ADR 0001 section 3). Copy into your project and fill in every <...>.
+# harness-doctor checks this file and that vidhi_version matches .claude/settings.json and every
+# vidhi workflow.
+
+[project]
+id = "samiksha-ai"
+repository = "rsoman/samiksha-ai"
+vidhi_version = "0.3.0"
+# The repository variable that holds the approvers' GitHub logins, comma-separated.
+owner_variable = "HARNESS_OWNER"
+model = "sonnet"
+# The project's own checks that must pass before merge, by the name GitHub shows, for example
+# ["CI / test"]. The harness does not run the project's full test suite, so name the check that
+# does. harness-doctor --github fails until each one is required on the default branch.
+required_checks = ["api", "web"]
+
+[paths]
+# Added to the harness's own floor (.harness/, .claude/, .github/, CLAUDE.md, .env*).
+forbidden = ["docs/adr/"]
+# Areas only the owner writes. Empty by default: the team writes all code.
+owner_only = []
+# Where the tests live, so the test guard can freeze them.
+tests = ["api/test/", "web/tests/"]
+# More secret files, added to the harness's own list.
+secrets = []
+
+[rules]
+# The languages and frameworks whose rules load: python, typescript-react, or your own in
+# .harness/rules/stack/<name>.md.
+stack = ["nestjs", "typescript", "vue"]
+
+[roles.product-owner]
+write = ["specs/", "docs/product/"]
+
+[roles.designer]
+write = []
+
+[roles.engineer]
+write = ["api/", "web/", "api/test/", "web/tests/", "docs/plans/", "docs/system/"]
+
+[roles.lead-engineer]
+write = []
+
+[roles.qa]
+write = []
+
+[caps]
+# Turn caps per step, for example:
+implement = 60
+
+[models]
+# Optional: a model for some steps; every step not named here runs on [project] model. Stronger
+# models such as opus use the shared subscription limits faster, so name them only where they pay
+# off. A key must be a step name (harness-doctor lists them if one is wrong). For example:
+# plan-challenge = "opus"
+# review = "opus"
+# review-tests = "opus"
+
+[design]
+# Optional: where the project's design system lives, as files or folders in the repository:
+# tokens, components, patterns and the visual-language record. The designer reads them, uses only
+# what they hold, and may write them once the owner approves a change. Leave it out if the project
+# has none yet: the designer then proposes a minimal one for the owner to approve. For example:
+# system = ["docs/design/"]
+
+[tests]
+image = "node:24@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f"
+# The container image the tests run in on GitHub. harness-init writes it with its digest, so you
+# never type one. A [[runners]] entry may name its own image, and an install command:
+# install = ["npm", "ci"]
+
+# Each kind of test is one [[runners]] table. harness-init writes one for Python and one for
+# TypeScript, for each it finds, below. A kind says:
+#   prefix, cwd        the folder of the tests, and the folder the command runs in
+#   files              the file names that are tests
+#   command, junit     how to run one file ({path}) and write its JUnit report ({junit})
+#   name               what messages call this kind
+#   expected_types     how a good failure's kind starts
+#   expected_messages  how a good failure's message starts
+#   errors_expected    whether a failure reported as an error can be a good one
+#   env                fixed values given to the tests; never a sign-in
+#   [[runners.services]]  what the tests talk to, such as a database (see the setup guide)
+#
+# A browser testing tool, here Playwright 1.59 or later:
+# [[runners]]
+# name = "browser tests"
+# prefix = "e2e/"
+# cwd = "."
+# files = ["*.spec.ts"]
+# command = ["npx", "playwright", "test", "{path}", "--reporter=junit"]
+# env = { PLAYWRIGHT_JUNIT_OUTPUT_NAME = "{junit}" }
+# expected_types = ["expect.", "AssertionError"]
+# expected_messages = ["expect("]
+# errors_expected = true
+
+[network]
+allowed = ["registry.npmjs.org"]

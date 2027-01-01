@@ -1,0 +1,52 @@
+name: Feature
+description: Something a user should be able to do (vidhi spec 002 AC2).
+labels: ["feature"]
+body:
+  - type: textarea
+    id: in_short
+    attributes:
+      label: In short
+      description: At most two sentences.
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+      description: One concrete example.
+  - type: textarea
+    id: who
+    attributes:
+      label: Why it matters
+      description: Who it is for, what they want to do, and which milestone.
+    validations:
+      required: true
+  - type: textarea
+    id: journey
+    attributes:
+      label: What should happen
+      description: The journey, in your words.
+  - type: textarea
+    id: must_haves
+    attributes:
+      label: Done when
+      description: What has to be true for this to be done.
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Not included
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions from the interview
+      description: Each decision with the owner's answer, numbered, so the spec can cite them (vidhi spec 005 AC7).
+  - type: textarea
+    id: open_decisions
+    attributes:
+      label: Open decisions and assumptions
+      description: What the interview left open, and what the product owner assumed (vidhi spec 005 AC5).
+  - type: textarea
+    id: links
+    attributes:
+      label: Technical notes
+      description: Constraints, designs, specs, ADRs.
