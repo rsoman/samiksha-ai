@@ -40,6 +40,13 @@ stack. Shared rules are in the core rules. **B** = blocking, **N** = non-blockin
 ## State and data
 
 - **B** Server data goes through the query library (for example TanStack Query), in a composable.
+- **B** One exception to the query library rule: a request whose answer streams in as a series of
+  events (for example server-sent events read from `fetch`) goes through one composable over the API
+  module, with no query library, when there is nothing to cache or fetch again. The API module reads
+  and parses the events; the composable holds the screen's state, stops the request with an
+  `AbortController` when the screen closes or a newer request starts, and ignores events from a
+  request it has stopped. The project records the stream's contract in its system pages, and the
+  composable names it.
 - **B** Components and stores reach the backend only through one API module, with one function per
   endpoint (`getOrder(id)`, `createOrder(input)`) that parses the response into domain types.
 - **B** Pinia holds only state that two or more screens share (the signed-in user, a cart). One
