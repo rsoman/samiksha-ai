@@ -24,16 +24,18 @@ Nothing on screen: no route calls this yet. No running cost. You get three optio
 - Node's own secure web client, so the app can connect only to addresses it has checked.
 - One new package, `saxes`, reads the details file strictly. A test-only package, `selfsigned`, makes a throwaway certificate.
 - Each failed fetch writes one log line with the reason, so you can find the cause. The reader's failure carries none of it.
-- An answer that does not show where it ends is refused, as it could be cut short unnoticed.
-- A wrong setting's start-up line begins with the setting's name and a colon, added by NestJS, before your sentence.
+- An answer that does not show where it ends, or is packed in a way the app does not undo, is refused.
+- A details file nested over 64 levels is refused: a crafted one could freeze the app.
+- NestJS puts the setting's name and a colon before each start-up sentence of yours, and `Config validation error:` before the first line.
 
 ### Not tried
 
-This run cannot reach the mirror, so these are untried:
+This run cannot reach the mirror. Untried:
 
 - The layout of the real details file. If it differs, books are refused until the reader of that file is fixed. Tests use files written from memory of the format; you can commit the two real files for book 1342 to `api/test/fixtures/` instead.
 - That the mirror states a length or sends in chunks, and compresses only with gzip. Otherwise every fetch fails until the rule is changed.
 - The tests' controlled clock with real local connections. If it fails, the time limit tests wait for real seconds.
+- Node 24, which the project runs: trials used Node 26.
 
 ## Build sheet
 
@@ -46,7 +48,7 @@ flowchart TD
   P -- no --> NF[BookNotFoundError]
   P -- yes --> T[mirror.readText]
   T --> B[Book]
-  subgraph one file, one time limit
+  subgraph one file, one time limit around all of it
     U[address] --> L[resolve host name]
     L --> A{every address public?}
     A -- no --> X[unavailable]
@@ -143,19 +145,27 @@ Details that `readDetailsFile` returns `null` for give `ContentUnavailableError`
 `download(url, maximumBytes): Promise<Buffer>`:
 
 1. Make an `AbortController` and `setTimeout(abort, seconds * 1000)`; clear it in `finally`. (`AbortSignal.timeout` cannot be driven by a test clock.)
-2. Loop for redirect counts 0 to 5: `request(current)`.
-   - 200: return `readBody`.
-   - Otherwise destroy the response. 404 or 410: `missing`. 301, 302, 303, 307 or 308: `current = redirectTarget(current, location)`. Anything else: `unavailable`.
-3. After the loop: `unavailable`, `too many redirects`.
-4. Any error that is not a `MirrorFailure` becomes `unavailable`, with reason `time limit` when the signal is aborted.
+2. Return `Promise.race` of `follow(url, maximumBytes, signal)` and a promise that rejects when the signal aborts. The limit covers the whole file, so it ends the fetch even when Node reports neither an answer nor an error (a `101` upgrade answer does that).
+3. Any error that is not a `MirrorFailure` becomes `unavailable`, with reason `time limit` when the signal is aborted.
 
-`request(url)`: take `url.hostname` without `[ ]`; `signal.throwIfAborted()`; `Promise.race` of `resolver.resolve(host)` and `once(signal, "abort")` rethrowing `signal.reason`; refuse an empty list or any address that is not public; `client.get({ url, addresses, headers, signal })`.
+`follow` loops for redirect counts 0 to 5: `request(current)`.
 
-Headers: `user-agent: Samiksha-AI/0.1 (+https://github.com/rsoman/samiksha-ai)` and `accept-encoding: gzip`.
+- 200: return `readBody`.
+- Otherwise destroy the response. 404 or 410: `missing`. 301, 302, 303, 307 or 308: `current = redirectTarget(current, location)`. Anything else: `unavailable`.
+- After the loop: `unavailable`, `too many redirects`.
+
+`request(url)`: take `url.hostname` without `[ ]`; `resolver.resolve(host)`; `signal.throwIfAborted()`, so a lookup that ends late starts no connection; refuse an empty list or any address that is not public; `client.get({ url, addresses, headers, signal })`. The signal also closes an open request and its body.
+
+Headers: `user-agent: Samiksha-AI/0.1 (+https://github.com/rsoman/samiksha-ai)` and `accept-encoding: gzip` (a smaller download inside the time limit).
 
 `redirectTarget(current, location)`: `URL.parse(location ?? "", current)`, refusing a missing or empty location, a protocol other than `https:`, or a `hostname` or `port` that differs from the mirror's.
 
-`readBody`: refuse an answer with neither `content-length` nor `chunked` in `transfer-encoding`. `content-encoding` absent or `identity`: read the response. `gzip` or `x-gzip`: read `pipeline(response, createGunzip(), () => {})` (`node:stream`). Anything else: refuse. `for await` the chunks, add their lengths, throw `too-large` as soon as the total passes `maximumBytes`, else `Buffer.concat`. Leaving the loop destroys the stream and the connection.
+`readBody`, with header values compared trimmed and in lower case:
+
+- `transfer-encoding`, when present, must be exactly `chunked`. Node undoes only the chunking, so any other value (`gzip, chunked`) would leave packed bytes: `unknown encoding`.
+- Without `transfer-encoding` there must be a `content-length`, else `no length`.
+- `content-encoding` absent or `identity`: read the response. `gzip` or `x-gzip`: read `pipeline(response, createGunzip(), () => {})` (`node:stream`). Anything else, a list included: `unknown encoding`.
+- `for await` the chunks, add their lengths, throw `too-large` as soon as the total passes `maximumBytes`, else `Buffer.concat`. Leaving the loop destroys the stream and the connection.
 
 ### Address rule
 
@@ -176,10 +186,10 @@ Headers: `user-agent: Samiksha-AI/0.1 (+https://github.com/rsoman/samiksha-ai)` 
 `readDetailsFile(bytes, bookId): BookDetails | null`:
 
 1. Decode as UTF-8 with `fatal: true`.
-2. Read with `new SaxesParser({ xmlns: true })` into a small tree (namespace, local name, attributes, children, text including CDATA). Any parser error: `null`.
+2. Read with `new SaxesParser({ xmlns: true })` into a small tree (namespace, local name, attributes, children, text including CDATA). Any parser error: `null`. An element nested deeper than 64 stops the parser there (the open-tag handler throws): `null`. The parser's work grows with the square of the depth, and it runs outside the time limit.
 3. The root must be `rdf:RDF`, with exactly one `pgterms:ebook` child, whose `rdf:about` is `ebooks/<id>`.
 4. `rights`: the text of each `dcterms:rights` child of the ebook. `title`: the first `dcterms:title` child, else `""`.
-5. `author`: for each `dcterms:creator` child in order, the `pgterms:name` of its nested `pgterms:agent`, or of the agent whose `rdf:about` equals the creator's `rdf:resource`, wherever it is in the file. Skip a creator with no name. Join with `; `.
+5. `author`: for each `dcterms:creator` child in order, the `pgterms:name` of its nested `pgterms:agent`, or of the agent whose `rdf:about` equals the creator's `rdf:resource`, wherever it is in the file, found in a map of agents by `rdf:about` filled during the one read (no search per creator). Skip a creator with no name. Join with `; `.
 6. Return `bookDetailsSchema.parse(...)`.
 
 Text is kept exactly as written, with no trimming. Namespaces: `rdf` `http://www.w3.org/1999/02/22-rdf-syntax-ns#`, `dcterms` `http://purl.org/dc/terms/`, `pgterms` `http://www.gutenberg.org/2009/pgterms/`.
@@ -207,6 +217,7 @@ Each part has one job. The two files share one download path, so no safety rule 
 | The host is IPv6-only and translates addresses (NAT64) | Every fetch is refused | Low: ADR 0004's Lambda default has IPv4 | Accepted: translated addresses are reserved ones |
 | Outside calls must go through a proxy | Nothing connects | Low: no such plan in the ADRs | Accepted |
 | The route must stop a fetch when the reader leaves | `fetch` takes no signal | Certain, out of scope (spec) | An added parameter, joined to the timer's signal |
+| Real details files nest deeper than 64 | Every book is refused | Very low: about six levels, from memory of the format | The limit is one number in one file |
 | New reserved address ranges | One might be treated as public | Low for IPv4; new IPv6 ranges inside 2000::/3 are rare | Accepted: a list in one file |
 | Many fetches at once with a 20 MB limit | Memory runs short | Low: one request per Lambda instance | Accepted |
 
@@ -251,12 +262,12 @@ Each part has one job. The two files share one download path, so no safety rule 
 1. `BookFetchService.fetch(bookId)` returns a `Book` or throws one of the three failures. No route is added; `AppModule` loads the module.
 2. Redirects are statuses 301, 302, 303, 307 and 308. A relative target is read against the current address. A missing or unreadable target is `content-unavailable`.
 3. Public means the address rule above. A name with no address is `content-unavailable`. Mapped and translated IPv6 forms are refused even when they carry a public IPv4 address.
-4. Each request opens a new connection to checked addresses only, trying the next when one does not answer. No proxy variable is used.
-5. Gzip is asked for; gzip or no compression is read and any other is `content-unavailable`, as is an answer with neither a length nor chunks.
-6. A details file is usable only if it is UTF-8, well-formed, defines no entity of its own that it uses, and describes exactly one book, the one asked for. The rights text must match exactly. An author given by reference is found.
-7. A number setting is digits only. The mirror setting starts with `https://` and is kept without a final `/`. Each start-up line is the setting's name, a colon and the spec's sentence.
+4. Each request opens a new connection to checked addresses only, never an earlier request's, trying the next address when one does not answer. No proxy variable is used.
+5. Gzip is asked for. An answer is read only when its transfer encoding is absent or exactly `chunked` and its content encoding is absent, `identity` or gzip; without chunks it must state a length. Anything else is `content-unavailable`.
+6. A details file is usable only if it is UTF-8, well-formed, nested at most 64 deep, defines no entity of its own that it uses, and describes exactly one book, the one asked for. The rights text must match exactly. An author given by reference is found.
+7. A number setting is digits only. The mirror setting starts with `https://` and is kept without a final `/`. Each start-up line is the setting's name, a colon and the spec's sentence; the first line of the message has `Config validation error: ` before that.
 8. Each failed download or unusable details file writes one warning with the book id, the file and the reason, never file content.
-9. The time limit of a file includes looking up the name.
+9. The time limit covers all the work of fetching one file, from the name lookup to the last byte, and ends it however the mirror or Node behaves.
 10. The summary stream page, the architecture page, the AWS page, the README and `.env.example` are true after the change.
 
 ## Changes
@@ -287,7 +298,7 @@ Helpers: `test/helpers/stand-in-mirror.ts` is a local HTTPS server with a `selfs
 - AC8: HTML page, book 84's file, an endless file (server sees the connection closed), 1,048,576 and 1,048,577 bytes.
 - AC9: both limits at and one over; an endless text.
 - AC10: closed port, untrusted certificate, cut halfway, 500, 403, 429, 204.
-- AC11: never answers, and drips bytes; fails at 5 seconds and not before.
+- AC11: never answers, drips bytes, and answers `101 Switching Protocols` with an `Upgrade` header and stays open; each fails at 5 seconds and not before.
 - AC12: 5 redirects succeed; 6 fail with six requests for that file.
 - AC13: the four targets; none is requested.
 - AC14: each private address, a public and private pair, and one on a redirect: no request recorded. A resolver that turns private after its first answer: the client received only the public one.
@@ -296,10 +307,10 @@ Helpers: `test/helpers/stand-in-mirror.ts` is a local HTTPS server with a `selfs
 - Promise 1: covered by AC1 and AC6, plus starting the whole api with `startApi` and getting the service from it.
 - Promise 2: each status, a relative target, a missing and an unreadable one.
 - Promise 3: `isPublicAddress` on one address in each range, its public neighbours, `::ffff:8.8.8.8`, `64:ff9b::808:808`, and non-addresses; an empty lookup.
-- Promise 4: `NodeHttpsClient` reaches the local server under the name `mirror.invalid` with only the given addresses, moves past a dead first one, and ignores `HTTPS_PROXY`.
-- Promise 5: gzip read and counted after decompression; cut gzip, `br` and a close-delimited answer fail.
-- Promise 6: invalid UTF-8, broken XML, a used custom entity, two ebooks, rights with extra text, an author by reference.
-- Promise 7: `0x19000`, `2e5` and `" 200000"` refused; `https:host` and a leading space refused; a final `/` removed; the whole start-up lines.
+- Promise 4: `NodeHttpsClient` reaches the local server under the name `mirror.invalid` with only the given addresses, moves past a dead first one, and ignores `HTTPS_PROXY`. Two requests in a row make two connections at the stand-in server, which keeps connections open; so does one fetch of a book (details and text).
+- Promise 5: gzip read and counted after decompression, and `chunked` in any letter case read; cut gzip, `br`, `Transfer-Encoding: gzip, chunked` (also sent as two headers), `chunked, gzip`, two gzip content encodings and a close-delimited answer fail.
+- Promise 6: invalid UTF-8, broken XML, a used custom entity, two ebooks, rights with extra text, an author by reference; an otherwise valid file is read with an element 64 deep and refused with one 65 deep.
+- Promise 7: `0x19000`, `2e5` and `" 200000"` refused; `https:host` and a leading space refused; a final `/` removed; the whole start-up message with three wrong settings, prefix included, and with one.
 - Promise 8: a logger fake (outside output) receives one warning with id, file and reason and no book text.
-- Promise 9: a resolver that never answers fails at the limit.
+- Promise 9: a resolver that never answers fails at the limit, and one that answers after it leads to no request; a `101` upgrade answer ends at the limit as `content-unavailable`.
 - Promise 10: no test, because it is documentation; the code review reads the pages.
