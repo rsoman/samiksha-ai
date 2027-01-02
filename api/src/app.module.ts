@@ -5,12 +5,14 @@ import { settingsSchema } from "./config/settings.js";
 import { ErrorFilter } from "./errors/error-filter.js";
 import { HealthModule } from "./health/health.module.js";
 import { RouteGuard } from "./security/route-guard.js";
+import { SummariesModule } from "./summaries/summaries.module.js";
 
 /** The whole api: its settings, the checks that run on every request, and its feature modules. */
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validationSchema: settingsSchema }),
     HealthModule,
+    SummariesModule,
   ],
   providers: [
     Logger,
