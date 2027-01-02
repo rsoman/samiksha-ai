@@ -1,5 +1,5 @@
+import dns from "node:dns";
 import { Injectable } from "@nestjs/common";
-import { NotImplementedError } from "../core/not-implemented.js";
 
 /** One network address a host name stands for. */
 export interface ResolvedAddress {
@@ -16,8 +16,8 @@ export abstract class HostResolver {
 /** Looks names up the way the operating system does. */
 @Injectable()
 export class DnsHostResolver extends HostResolver {
-  /** Not built yet. */
+  /** Gives every address the operating system knows for the host. */
   resolve(host: string): Promise<readonly ResolvedAddress[]> {
-    return Promise.reject(new NotImplementedError(`resolve ${host}`));
+    return dns.promises.lookup(host, { all: true });
   }
 }
