@@ -8,6 +8,10 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/**/*.feature", "test/**/*.test.ts"],
-    setupFiles: ["test/steps/api.steps.ts", "test/steps/book-link.steps.ts"],
+    setupFiles: [
+      "test/steps/api.steps.ts",
+      "test/steps/book-link.steps.ts",
+      "test/steps/book-fetch.steps.ts",
+    ],
   },
 });

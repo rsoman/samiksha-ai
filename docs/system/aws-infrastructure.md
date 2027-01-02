@@ -22,6 +22,9 @@ code yet; Terraform comes in its own change. Facts were checked in the AWS docum
 | `AWS_LAMBDA_EXEC_WRAPPER` | `/opt/bootstrap` | starts the Web Adapter |
 | `AWS_LWA_INVOKE_MODE` | `response_stream` | the adapter streams instead of holding the answer |
 | `PORT` | `8080` | the port the adapter forwards to |
+| `GUTENBERG_MIRROR_URL` | `https://gutenberg.pglaf.org` | optional: where books are fetched from |
+| `GUTENBERG_MAX_BOOK_BYTES` | `4194304` | optional: the largest book text fetched |
+| `GUTENBERG_REQUEST_TIMEOUT_SECONDS` | `30` | optional: time limit for fetching one file |
 | `SUMMARY_CACHE_BUCKET` | cache bucket name | planned: where summaries are kept |
 | `SUMMARY_CACHE_DAYS` | `30` | planned: how long a summary is reused |
 | `SUMMARY_TIME_LIMIT_SECONDS` | `600` | planned: whole-summary limit, under Lambda's 900 |

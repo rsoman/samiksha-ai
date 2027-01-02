@@ -4,8 +4,8 @@ Samiksha AI is an AI-powered book discovery companion that introduces readers to
 books through concise, insightful descriptions.
 
 This repository holds an early build: a Vue 3 web app in `web/` and a NestJS api in `api/`. Its
-only product feature so far is a check of book links that no route calls yet. What the product
-must do is in
+product features so far are a check of book links and the fetch of a book from a Project Gutenberg
+mirror, and no route calls them yet. What the product must do is in
 [docs/requirements/prd.md](docs/requirements/prd.md), how it is built in
 [docs/system/architecture.md](docs/system/architecture.md), and why in [docs/adr/](docs/adr/).
 

@@ -1,7 +1,8 @@
 # Architecture
 
-How Samiksha AI is built today, and where the parts that are not built yet will go. The one
-product feature built so far is the link check, which no route calls yet. Product behaviour is in
+How Samiksha AI is built today, and where the parts that are not built yet will go. The product
+features built so far are the link check and the book fetch, and no route calls them yet. Product
+behaviour is in
 [the PRD](../requirements/prd.md); the reasons for each choice are in [the ADRs](../adr/).
 
 ## Parts
@@ -20,7 +21,7 @@ Browser ──> CloudFront ──> S3 site bucket           (web app, static fil
                       └──> /api/* ──> API Gateway REST (streaming)
                                        └──> Lambda: NestJS with Lambda Web Adapter
                                               ├──> S3 cache bucket    (finished summaries)
-                                              ├──> Project Gutenberg  (book pages and text)
+                                              ├──> Gutenberg mirror   (book details and text)
                                               └──> model provider     (hosted, behind one interface)
 ```
 
@@ -59,7 +60,10 @@ Today only `features/home/views/HomeView.vue` exists, with `App.vue`, `router.ts
 | Core | `<feature>/core/` | plain TypeScript: domain types, the cache key, event types, domain errors |
 
 Today `summaries/core/book-link.ts` is the link check: it turns a reader's link into a book id or a
-refusal.
+refusal. `summaries/use-cases/book-fetch.service.ts` is the book fetch: it turns a book id into the
+book's text, title, author and page address, or a failure. Its adapters in `summaries/adapters/`
+get the two files from the Gutenberg mirror. Every request, redirects included, goes only to checked
+public addresses, and each file has a size limit and a time limit.
 
 Cross-cutting pieces at the edge, registered once in `app.module.ts`:
 
@@ -89,7 +93,7 @@ skeleton has no cache code yet.
 
 | Service | Used for | Called from | In the skeleton |
 |---|---|---|---|
-| Project Gutenberg | book pages and text | an api adapter | not yet |
+| Project Gutenberg mirror | each book's details file and text file | `summaries/adapters/` | yes; no route calls it yet |
 | Model provider (not chosen) | summaries, behind one provider interface | an api adapter | not yet |
 | Amazon S3 (cache bucket) | finished summaries | an api adapter | not yet |
 | AWS S3, CloudFront, API Gateway, Lambda | hosting | none (infrastructure) | not yet |
@@ -99,6 +103,9 @@ skeleton has no cache code yet.
 | Setting | Part | Default | Meaning |
 |---|---|---|---|
 | `PORT` | api | 3000 | port the api listens on (8080 inside Lambda, for the Web Adapter) |
+| `GUTENBERG_MIRROR_URL` | api | `https://gutenberg.pglaf.org` | the copy of Project Gutenberg that books are fetched from (https only) |
+| `GUTENBERG_MAX_BOOK_BYTES` | api | 4194304 | the largest book text that is fetched (102400 to 20971520) |
+| `GUTENBERG_REQUEST_TIMEOUT_SECONDS` | api | 30 | the time limit for fetching one file (5 to 120) |
 
 Settings are read in one place per part, and `api/.env.example` lists them with safe values.
 Secrets never reach the web app. Planned settings (cache bucket, cache days, time limits, model
@@ -111,9 +118,7 @@ Each item is a later change, in this order, and none is built in the skeleton:
 1. Summary stream route in the api: `POST /api/summaries`, the event writer, keep-alive lines,
    stopping work when the client disconnects, and the time limits of ADR 0009.
 2. S3 cache adapter: key, read with checks, write only finished summaries, logged failures.
-3. Gutenberg adapter: addresses built from the book id that the link check gives, never from the
-   reader's text, and fetching limited to Gutenberg hosts and book pages, safe against requests
-   to private addresses and redirects (PRD section 6.3), text retrieval and preparation.
+3. Text preparation: cleaning the fetched text and splitting it where needed.
 4. Model provider interface and the first hosted provider, with timeouts and one retry.
 5. Web app: the Generate Summary form, busy state from the click, the stream reader and the
    result page.
