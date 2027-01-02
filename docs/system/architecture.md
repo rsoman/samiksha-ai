@@ -1,8 +1,8 @@
 # Architecture
 
-How Samiksha AI is built today, and where the parts that are not built yet will go. The skeleton
-holds no product feature. Product behaviour is in [the PRD](../requirements/prd.md); the reasons
-for each choice are in [the ADRs](../adr/).
+How Samiksha AI is built today, and where the parts that are not built yet will go. The one
+product feature built so far is the link check, which no route calls yet. Product behaviour is in
+[the PRD](../requirements/prd.md); the reasons for each choice are in [the ADRs](../adr/).
 
 ## Parts
 
@@ -58,6 +58,9 @@ Today only `features/home/views/HomeView.vue` exists, with `App.vue`, `router.ts
 | Adapters | `<feature>/adapters/` | the S3 cache, the Gutenberg client and the model provider, each behind an interface |
 | Core | `<feature>/core/` | plain TypeScript: domain types, the cache key, event types, domain errors |
 
+Today `summaries/core/book-link.ts` is the link check: it turns a reader's link into a book id or a
+refusal.
+
 Cross-cutting pieces at the edge, registered once in `app.module.ts`:
 
 - `security/route-guard.ts`: refuses every route not marked with `PublicRoute()` (ADR 0003).
@@ -108,7 +111,8 @@ Each item is a later change, in this order, and none is built in the skeleton:
 1. Summary stream route in the api: `POST /api/summaries`, the event writer, keep-alive lines,
    stopping work when the client disconnects, and the time limits of ADR 0009.
 2. S3 cache adapter: key, read with checks, write only finished summaries, logged failures.
-3. Gutenberg adapter: URL checks limited to Gutenberg hosts and book pages, safe against requests
+3. Gutenberg adapter: addresses built from the book id that the link check gives, never from the
+   reader's text, and fetching limited to Gutenberg hosts and book pages, safe against requests
    to private addresses and redirects (PRD section 6.3), text retrieval and preparation.
 4. Model provider interface and the first hosted provider, with timeouts and one retry.
 5. Web app: the Generate Summary form, busy state from the click, the stream reader and the
