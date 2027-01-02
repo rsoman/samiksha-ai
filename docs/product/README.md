@@ -12,7 +12,7 @@ What the product should become is in [the PRD](../requirements/prd.md).
 |---|---|---|
 | **book link** | The text a reader gives to say which book they mean. | An address the app fetches. |
 | **book id** | The number Project Gutenberg gives a book. | A key of a saved summary. |
-| **book number** | What a book link has where its path names the book. The book id is this number without leading zeros. | The book id itself, which has no leading zeros. |
+| **book number** | What a book link has where its path names the book. In a supported link it is the book id. | A book id before the link check has accepted the link. |
 | **link check** | The part of the api that takes a book link and answers with either a book id or a refusal. | Fetching the book, or finding out whether Project Gutenberg has it. |
 
 ## Capabilities
