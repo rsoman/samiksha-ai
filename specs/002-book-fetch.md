@@ -64,10 +64,13 @@ loopback, link-local, internal or reserved, in IPv4 or IPv6, however it is writt
 
 - **AC1** For a public-domain book whose two files are both there, the book fetch answers with the
   book id, the title as the details file writes it, the author, the book page address and the whole
-  text of the text file with nothing removed or changed. (issue #5, What should happen)
+  text of the text file with nothing removed or changed. The text file is read as UTF-8, and a byte
+  order mark (an invisible first character) at its start is kept: removing it is cleaning. (issue #5,
+  What should happen)
 - **AC2** For one book the book fetch asks the mirror for the details file and then the text file,
-  once each, at addresses built only from the mirror's address and the book id. It asks for nothing
-  else apart from following redirects, and never asks a second time after a failure. The mirror's
+  once each, at `<mirror>/cache/epub/<id>/pg<id>.rdf` and `<mirror>/cache/epub/<id>/pg<id>.txt`, where
+  `<mirror>` is the mirror's address without any `/` at its end and `<id>` is the book id. It asks for
+  nothing else apart from following redirects, and never asks a second time after a failure. The mirror's
   address is the setting `GUTENBERG_MIRROR_URL`, `https://gutenberg.pglaf.org` when not set. (issue
   #5, What should happen and decision 1; owner, answer 1)
 - **AC3** Every request, redirects included, gives the program's name as exactly
@@ -117,7 +120,7 @@ loopback, link-local, internal or reserved, in IPv4 or IPv6, however it is writt
 - **AC16** The api does not start when a fetch setting is wrong: `GUTENBERG_MAX_BOOK_BYTES` must be
   a whole number from 102400 to 20971520, `GUTENBERG_REQUEST_TIMEOUT_SECONDS` a whole number from 5
   to 120, and `GUTENBERG_MIRROR_URL` an `https` address with a host and no user name, password, `?`
-  or `#`. The start-up message has one line for each wrong setting, all shown together, with the text
+  or `#`. A setting set to an empty value is wrong, not unset. The start-up message has one line for each wrong setting, all shown together, with the text
   in the Proof table. (issue #5, technical notes; owner, answer 1)
 
 ## Decisions
@@ -129,6 +132,9 @@ loopback, link-local, internal or reserved, in IPv4 or IPv6, however it is writt
   readers stays on `www.gutenberg.org`.
 - A details file that cannot be read stops the fetch, so that only books known to be public domain
   are fetched (owner, answer 10, which narrows answer 4).
+- The summary route sends an empty author as `null`, and `book-not-found` also covers a book that is
+  not marked public domain in the USA (AC4, AC6). The change that builds this spec updates
+  [the summary stream](../docs/system/summary-stream.md) to say so.
 - Owner, 2027-01-01: the two decisions in issue 5.
 - Owner, 2027-01-02: answers 1 to 11 on issue 5.
 - [The summary stream](../docs/system/summary-stream.md): the error codes.
@@ -143,14 +149,14 @@ serves saved Gutenberg files, unless the row says otherwise. The tester can see 
 
 | AC | How to cause it | What is seen |
 |---|---|---|
-| AC1 | Serve the saved details file and text file of book 1342 | Id 1342, title `Pride and Prejudice`, author `Austen, Jane`, address `https://www.gutenberg.org/ebooks/1342`, and text equal to the saved text file character for character |
-| AC2 | Fetch with no mirror setting; then with it set to `https://mirror.example.org/pg`; then with a text request that answers HTTP 500 | Two requests, details then text, to `gutenberg.pglaf.org`; then two under `mirror.example.org/pg`; then `content-unavailable` after one details request and one text request, with no third |
+| AC1 | Serve the saved details file and text file of book 1342; then a text file that starts with a byte order mark (bytes `EF BB BF`) followed by `Title` | Id 1342, title `Pride and Prejudice`, author `Austen, Jane`, address `https://www.gutenberg.org/ebooks/1342`, and text equal to the saved text file character for character; then a text of the mark (U+FEFF) followed by `Title` |
+| AC2 | Fetch with no mirror setting; then with it set to `https://mirror.example.org/pg`, and to `https://mirror.example.org/pg/`; then with a text request that answers HTTP 500 | Two requests, `https://gutenberg.pglaf.org/cache/epub/1342/pg1342.rdf` then `https://gutenberg.pglaf.org/cache/epub/1342/pg1342.txt`; then, with either mirror value, `https://mirror.example.org/pg/cache/epub/1342/pg1342.rdf` then `.../pg1342.txt`; then `content-unavailable` after one details request and one text request, with no third |
 | AC3 | Let the details request be redirected once, then read the program name on all three requests | Each is `Samiksha-AI/0.1 (+https://github.com/rsoman/samiksha-ai)` |
 | AC4 | Serve details files with one author; with two authors and a translator; with no author | `Austen, Jane`; the two author names in file order joined with `; ` and no translator; an empty author |
 | AC5 | Serve a details file with the public-domain statement and no title | The book, with an empty title |
 | AC6 | Serve a details file whose rights statement says the book is copyrighted; then one with no rights statement | `book-not-found` both times; the text file is never asked for |
 | AC7 | Answer the details request with 404, then 410; then serve the details file and answer the text request with 404 | `book-not-found` each time; in the first two cases the text file is never asked for |
-| AC8 | Serve, in place of the details file, an HTML error page; then the details file of book 84; then a details file that never ends | `content-unavailable` each time, the text file is never asked for, and the endless one stops just past 1 MB |
+| AC8 | Serve, in place of the details file, an HTML error page; then the details file of book 84; then a details file that never ends; then the saved details file padded to 1,048,576 bytes, and to 1,048,577 bytes | `content-unavailable` for the first three, the text file is never asked for, and the endless one stops just past 1 MB; then the book; then `content-unavailable` with the text file never asked for |
 | AC9 | With the limit set to 102400, serve a text of 102,400 bytes; then 102,401 bytes; then a text that never ends. Repeat the first two with no setting and 4,194,304 and 4,194,305 bytes | The book; `book-too-large`; `book-too-large` with reading stopped just past the limit; the book; `book-too-large` |
 | AC10 | Refuse the connection; present an invalid certificate; drop the connection halfway through the text; answer HTTP 500, 403, 429 and 204 | `content-unavailable` each time |
 | AC11 | With the limit set to 5 seconds, never answer; then send the text a few bytes each second for 10 seconds (the test controls the clock) | `content-unavailable` at 5 seconds both times |
@@ -158,4 +164,4 @@ serves saved Gutenberg files, unless the row says otherwise. The tester can see 
 | AC13 | Redirect to `https://example.com/x`, to `https://www.gutenberg.org/x`, to the mirror's host over `http`, and to the mirror's host on port 8443 | `content-unavailable` each time, and no request reaches the target |
 | AC14 | Make the mirror's host name stand for, in turn, `127.0.0.1`, `10.0.0.1`, `169.254.169.254`, `::1`, `fd00::1` and `::ffff:127.0.0.1`, and for one public and one private address together; then make it stand for a public address at the check and a private one afterwards; repeat one private case on a redirect | `content-unavailable` with no connection made; in the changing case the private address is never connected to |
 | AC15 | Cause one failure of each code | `book-not-found` with no retry; `content-unavailable` with a retry; `book-too-large` with no retry; no address, network detail or book text in any of them |
-| AC16 | Start the api with `GUTENBERG_MAX_BOOK_BYTES=102399`, `GUTENBERG_REQUEST_TIMEOUT_SECONDS=121` and `GUTENBERG_MIRROR_URL=http://gutenberg.pglaf.org` all set; then each of the values 20971521, 4, `abc` and an empty value where they apply; then the range ends 102400, 20971520, 5 and 120 | It does not start, and shows together `GUTENBERG_MAX_BOOK_BYTES must be a whole number from 102400 to 20971520. Change it, or remove it to use 4194304.` and `GUTENBERG_REQUEST_TIMEOUT_SECONDS must be a whole number from 5 to 120. Change it, or remove it to use 30.` and `GUTENBERG_MIRROR_URL must be an https address with no user name, password, ? or #. Change it, or remove it to use https://gutenberg.pglaf.org.` Each wrong value shows its setting's line; the range ends start |
+| AC16 | Start the api with `GUTENBERG_MAX_BOOK_BYTES=102399`, `GUTENBERG_REQUEST_TIMEOUT_SECONDS=121` and `GUTENBERG_MIRROR_URL=http://gutenberg.pglaf.org` all set. Then one setting at a time: `GUTENBERG_MAX_BOOK_BYTES` as 20971521, 102400.5, `abc` and empty; `GUTENBERG_REQUEST_TIMEOUT_SECONDS` as 4, 5.5, `abc` and empty; `GUTENBERG_MIRROR_URL` as `https://user@gutenberg.pglaf.org`, `https://user:secret@gutenberg.pglaf.org`, `https://gutenberg.pglaf.org/?a=1`, `https://gutenberg.pglaf.org/#a`, `https://`, `abc` and empty. Then the range ends 102400, 20971520, 5 and 120 | It does not start, and shows together `GUTENBERG_MAX_BOOK_BYTES must be a whole number from 102400 to 20971520. Change it, or remove it to use 4194304.` and `GUTENBERG_REQUEST_TIMEOUT_SECONDS must be a whole number from 5 to 120. Change it, or remove it to use 30.` and `GUTENBERG_MIRROR_URL must be an https address with no user name, password, ? or #. Change it, or remove it to use https://gutenberg.pglaf.org.` Each wrong value shows its setting's line; the range ends start |

@@ -20,7 +20,7 @@ What the product should become is in [the PRD](../requirements/prd.md).
 | **text file** | A book's plain text, as Gutenberg gives it. | Cleaned or shortened text. |
 | **book page address** | `https://www.gutenberg.org/ebooks/<id>`, the link a reader is shown. | An address the app fetches. |
 | **redirect** | An answer that sends the app to another address. | A link a reader gives. |
-| **private address** | A network address that is not on the public internet. | Any address on the mirror's host. |
+| **private address** | A network address that is not on the public internet. | A public internet address. |
 
 ## Capabilities
 
