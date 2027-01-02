@@ -13,7 +13,9 @@ in keeping the app from fetching addresses a reader chooses.
 
 A **book link** is the text a reader gives to say which book they mean. The **book id** is the number
 Project Gutenberg gives a book. The **link check** is the part of the api that takes a book link and
-answers with either a book id or a refusal.
+answers with either a book id or a refusal. The **book number** is what a book link has where a path
+in AC1 shows `<id>`; the book id is that number without its leading zeros. **Blank characters** are
+the space, the tab, the line feed and the carriage return (the last two are line breaks).
 
 ## Out of scope
 
@@ -35,11 +37,11 @@ answers with either a book id or a refusal.
 
 ## Assumptions
 
-- Surrounding spaces, and upper or lower case in `https`, `http` and the site name, are read the way
+- Surrounding blank characters, and upper or lower case in `https`, `http` and the site name, are read the way
   web addresses are normally read (AC2, AC3).
 - Other spellings that a standard reading of web addresses turns into a supported link (for example
   `/ebooks/a/../1342`) are judged by what they turn into. This is safe because the reader's link is
-  never fetched (AC12).
+  never fetched (AC12). This never overrides how a link must start (AC8).
 - Checked on 2027-01-02: the book page `https://www.gutenberg.org/ebooks/1342` links to
   `/cache/epub/1342/pg1342-images.html` and `/ebooks/1342.txt.utf-8`.
 - Not tried: opening `/cache/epub/1342/pg1342.txt` on Project Gutenberg. If wrong, that accepted form
@@ -54,7 +56,9 @@ answers with either a book id or a refusal.
   upper or lower case, with or without the standard port written out (443 for `https`, 80 for
   `http`). (issue #4, What should happen and technical notes; owner, answer 3)
 - **AC3** The link check gives the same answer for a supported link when it has extra text starting
-  with `?` or `#`, or spaces before or after it. (owner, answer 2; issue #4, technical notes)
+  with `?` or `#`, or blank characters before or after it. No other character is ignored before or
+  after a link, so a non-breaking space there gets the link refused. (owner, answer 2; issue #4,
+  technical notes)
 - **AC4** The link check drops leading zeros from the book number, so `001342` is book 1342, also when
   one of the two numbers in a `/cache/epub/` path has leading zeros and the other does not. (owner,
   answer 4)
@@ -65,12 +69,12 @@ answers with either a book id or a refusal.
   `www.gutenberg.org`. (issue #4, What should happen and decision 1)
 - **AC7** The link check refuses a link to a supported site whose path is not one of the five in AC1.
   (issue #4, What should happen; owner, answer 6)
-- **AC8** The link check refuses text that does not start with `https://` or `http://`, including
-  empty text. (issue #4, What should happen; owner, answer 7)
+- **AC8** The link check refuses text that, once blank characters before and after it are removed,
+  does not start with `https://` or `http://` (in upper or lower case), including empty text. (issue #4, What should happen; owner, answer 7)
 - **AC9** The link check refuses a link that carries a user name, a password or a port other than the
   standard one for its `https` or `http`. (owner, answer 3)
 - **AC10** The link check refuses a link of more than 2,048 characters, counted on the text as given,
-  and does not refuse a link of exactly 2,048 characters for its length. (issue #4, What should
+  blank characters included, and does not refuse a link of exactly 2,048 characters for its length. (issue #4, What should
   happen; owner, answer 5)
 - **AC11** Every refusal, whatever the reason and however many faults the link has, is one result with
   the code `invalid-url`, marked as not worth retrying, and the message `This is not a supported
@@ -97,13 +101,13 @@ full message.
 |---|---|---|
 | AC1 | Give `https://www.gutenberg.org` followed by each of `/ebooks/1342`, `/ebooks/1342/`, `/ebooks/1342.txt.utf-8`, `/cache/epub/1342/pg1342.txt`, `/cache/epub/1342/pg1342-images.html` | Book id 1342 for each |
 | AC2 | Give `/ebooks/84` on `http://gutenberg.org`, `https://www.gutenberg.org:443`, `http://www.gutenberg.org:80` and `HTTPS://WWW.Gutenberg.ORG` | Book id 84 for each |
-| AC3 | Give `https://www.gutenberg.org/ebooks/1342?ref=share#bibrec`, and `https://www.gutenberg.org/ebooks/1342` with two spaces before and after | Book id 1342 for both |
+| AC3 | Give `https://www.gutenberg.org/ebooks/1342?ref=share#bibrec`, and `https://www.gutenberg.org/ebooks/1342` with, in turn, two spaces before and after, a tab before and after, and a line break (line feed, then carriage return and line feed) after; then with a non-breaking space before it, and with one after it | Book id 1342 for the first four; the two with a non-breaking space are refused |
 | AC4 | Give `https://www.gutenberg.org/ebooks/001342` and `https://www.gutenberg.org/cache/epub/001342/pg1342.txt` | Book id 1342 for both |
-| AC5 | Give, on `https://www.gutenberg.org`, `/ebooks/`, `/ebooks/abc`, `/ebooks/12a`, `/ebooks/0`, `/ebooks/000`, `/ebooks/1234567890` and `/cache/epub/1342/pg84.txt`; then `/ebooks/123456789` | The first seven are refused; the last gives book id 123456789 |
+| AC5 | Give, on `https://www.gutenberg.org`, `/ebooks/`, `/ebooks/abc`, `/ebooks/12a`, `/ebooks/0`, `/ebooks/000`, `/ebooks/1234567890` and `/cache/epub/1342/pg84.txt`; then `/ebooks/123456789` and `/ebooks/0000000001342` | The first seven are refused; then book id 123456789 and book id 1342 |
 | AC6 | Give `/ebooks/1342` on `https://example.com`, `https://gutenberg.org.example.com`, `https://mirror.gutenberg.org`, `https://www.gutenberg.org.` and `https://127.0.0.1` | Each refused |
 | AC7 | Give, on `https://www.gutenberg.org`, `/`, `/about/`, `/ebooks/1342/extra`, `/EBOOKS/1342`, `/ebooks/1342.epub3.images` and `/cache/epub/1342/pg1342.txt/` | Each refused |
 | AC8 | Give empty text, `pride and prejudice`, `www.gutenberg.org/ebooks/1342`, `https:www.gutenberg.org/ebooks/1342`, `ftp://www.gutenberg.org/ebooks/1342` and `file:///ebooks/1342` | Each refused |
 | AC9 | Give `https://someone@www.gutenberg.org/ebooks/1342`, `https://someone:secret@www.gutenberg.org/ebooks/1342`, `https://www.gutenberg.org:8080/ebooks/1342` and `https://www.gutenberg.org:80/ebooks/1342` | Each refused |
-| AC10 | Give `https://www.gutenberg.org/ebooks/1342?` padded with the letter `a` to 2,048 characters, then to 2,049 | 2,048 gives book id 1342; 2,049 is refused |
+| AC10 | Give `https://www.gutenberg.org/ebooks/1342?` padded with the letter `a` to 2,048 characters, then to 2,049; then `https://www.gutenberg.org/ebooks/1342` followed by spaces up to 2,049 characters | 2,048 gives book id 1342; both texts of 2,049 are refused |
 | AC11 | Give `ftp://someone@example.com:21/book`, which has several faults | One result: code `invalid-url`, not worth retrying, message `This is not a supported Project Gutenberg book link. Use a link such as https://www.gutenberg.org/ebooks/1342.` |
 | AC12 | Make any outgoing network request fail the test, then give one accepted and one refused link | Both get their normal answers and no request is attempted |
