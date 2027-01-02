@@ -1,8 +1,10 @@
+import dns from "node:dns";
 import { gzipSync } from "node:zlib";
 import { Test } from "@nestjs/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { settingsSchema } from "../src/config/settings.js";
 import { readDetailsFile } from "../src/summaries/adapters/details-file.js";
+import { DnsHostResolver } from "../src/summaries/adapters/host-resolver.js";
 import { NodeHttpsClient } from "../src/summaries/adapters/https-client.js";
 import { isPublicAddress } from "../src/summaries/adapters/public-address.js";
 import {
@@ -25,8 +27,11 @@ import {
   chunked,
   file,
   gzipped,
+  held,
   raw,
   redirect,
+  redirectedTimes,
+  savedFile,
   silent,
   type Answer,
 } from "./helpers/stand-in-mirror.js";
@@ -56,6 +61,7 @@ function halfAPackedText(): Buffer {
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await Promise.all(benches.splice(0).map((bench) => bench.close()));
   await Promise.all(mirrors.splice(0).map((mirror) => mirror.close()));
   vi.unstubAllEnvs();
@@ -101,6 +107,63 @@ describe("redirects", () => {
   ])("gives content-unavailable for %s target", async (_kind, location) => {
     const { bench, answer } = await fetchWithText(redirect(location));
     bench.expectFailure(answer, "content-unavailable");
+  });
+});
+
+describe("redirects with another mirror set", () => {
+  const settings = { GUTENBERG_MIRROR_URL: "https://mirror.example.org/pg" };
+
+  it("follows a redirect within that mirror", async () => {
+    const bench = await startBench(settings);
+    bench.mirror.serve(TEXT_PATH, redirect("https://mirror.example.org/moved.txt"));
+    bench.mirror.serve("/moved.txt", file("moved text"));
+    const answer = await bench.fetch();
+    expect(answer.error).toBeUndefined();
+    expect(answer.book?.text).toBe("moved text");
+  });
+
+  it("does not follow a redirect to the default mirror", async () => {
+    const target = redirect("https://gutenberg.pglaf.org/moved.txt");
+    const { bench, answer } = await fetchWithText(target, settings);
+    bench.expectFailure(answer, "content-unavailable");
+    expect(bench.sentUrls).toEqual([
+      "https://mirror.example.org/pg/cache/epub/1342/pg1342.rdf",
+      "https://mirror.example.org/pg/cache/epub/1342/pg1342.txt",
+    ]);
+  });
+});
+
+describe("the redirect limit for each file", () => {
+  /** Starts the book fetch with each file redirected the given number of times. */
+  async function fetchRedirected(detailsTimes: number, textTimes: number) {
+    const bench = await startBench();
+    const details = redirectedTimes(detailsTimes, savedFile("pg1342.rdf"), DETAILS_PATH);
+    bench.mirror.serve(DETAILS_PATH, details);
+    bench.mirror.serve(TEXT_PATH, redirectedTimes(textTimes, savedFile("pg1342.txt")));
+    return { bench, answer: await bench.fetch() };
+  }
+
+  it("counts the redirects of each file apart", async () => {
+    const { answer } = await fetchRedirected(3, 3);
+    expect(answer.error).toBeUndefined();
+    expect(answer.book?.text).toBe(savedFile("pg1342.txt").toString("utf-8"));
+  });
+
+  it("stops at a sixth redirect of the details file", async () => {
+    const { bench, answer } = await fetchRedirected(6, 0);
+    bench.expectFailure(answer, "content-unavailable");
+    expect(bench.mirror.requests).toHaveLength(6);
+  });
+});
+
+describe("the name lookup", () => {
+  it("gives every address the operating system knows for the host", async () => {
+    const known = resolved("93.184.216.34", "10.0.0.1");
+    /** Like the real lookup, gives only the first address unless all are asked for. */
+    const lookup = (_host: string, options?: { all?: boolean }) =>
+      Promise.resolve(options?.all === true ? known : known[0]);
+    vi.spyOn(dns.promises, "lookup").mockImplementation(lookup as never);
+    await expect(new DnsHostResolver().resolve("gutenberg.pglaf.org")).resolves.toEqual(known);
   });
 });
 
@@ -469,6 +532,43 @@ describe("the time limit", () => {
     const result = await runFor(bench, 30_000, () => bench.mirror.requests.length === 1);
     expect(result.stillRunning).toBe(true);
     bench.expectFailure(result.answer, "content-unavailable");
+  });
+
+  it("is not started again by a redirect", async () => {
+    const bench = await startBench({ GUTENBERG_REQUEST_TIMEOUT_SECONDS: "5" });
+    const first = held(redirect("/moved.txt"));
+    bench.mirror.serve(TEXT_PATH, first.answer);
+    bench.mirror.serve("/moved.txt", silent());
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const running = bench.begin();
+    await waitUntil(() => running.settled || first.isWaiting());
+    await vi.advanceTimersByTimeAsync(3000);
+    first.release();
+    await waitUntil(() => running.settled || bench.mirror.requests.length === 3);
+    await vi.advanceTimersByTimeAsync(1999);
+    await settle();
+    expect(running.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await waitUntil(() => running.settled);
+    bench.expectFailure(await running.answer, "content-unavailable");
+  });
+
+  it("is counted apart for each of the two files", async () => {
+    const bench = await startBench({ GUTENBERG_REQUEST_TIMEOUT_SECONDS: "5" });
+    const details = held(file(savedFile("pg1342.rdf")));
+    const text = held(file(savedFile("pg1342.txt")));
+    bench.mirror.serve(DETAILS_PATH, details.answer);
+    bench.mirror.serve(TEXT_PATH, text.answer);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const running = bench.begin();
+    for (const slow of [details, text]) {
+      await waitUntil(() => running.settled || slow.isWaiting());
+      await vi.advanceTimersByTimeAsync(3000);
+      slow.release();
+    }
+    const answer = await running.answer;
+    expect(answer.error).toBeUndefined();
+    expect(answer.book?.text).toBe(savedFile("pg1342.txt").toString("utf-8"));
   });
 
   it("ends a fetch whose name lookup never ends", async () => {

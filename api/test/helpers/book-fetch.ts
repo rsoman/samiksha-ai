@@ -30,6 +30,8 @@ export interface FetchOptions {
   readonly port?: number;
   /** Set to false so that the client does not trust the stand-in's certificate. */
   readonly trusted?: boolean;
+  /** The host names the stand-in's certificate is for, when not the usual ones. */
+  readonly certificateNames?: readonly string[];
 }
 
 /** What the fetch ended with: the book, or the error it threw. */
@@ -113,7 +115,7 @@ export class FetchBench {
     settings: FetchSettings = {},
     options: FetchOptions = {},
   ): Promise<FetchBench> {
-    const mirror = await StandInMirror.start();
+    const mirror = await StandInMirror.start(options.certificateNames);
     useSettings(settings);
     const api = await loadApi();
     // The stand-ins below are needed to build the bench, and then record into it.

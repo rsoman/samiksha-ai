@@ -44,6 +44,13 @@ Feature: Fetch a Gutenberg book's text and details safely
     Then the fetch fails with "content-unavailable"
     And one details request and one text request were made
 
+  @AC2
+  Scenario: A failed details request is not sent a second time
+    Given the details request answers HTTP 500
+    When the book fetch is run for book 1342
+    Then the fetch fails with "content-unavailable"
+    And only one details request was made
+
   @AC3
   Scenario: Every request, redirects included, gives the program's name
     Given the details request is redirected once
@@ -180,14 +187,15 @@ Feature: Fetch a Gutenberg book's text and details safely
     And the fetch tried to reach the mirror
 
     Examples:
-      | trouble                                       |
-      | the mirror refuses the connection             |
-      | the mirror's certificate is not valid         |
-      | the connection drops halfway through the text |
-      | the text request answers HTTP 500             |
-      | the text request answers HTTP 403             |
-      | the text request answers HTTP 429             |
-      | the text request answers HTTP 204             |
+      | trouble                                           |
+      | the mirror refuses the connection                 |
+      | the mirror's certificate is not valid             |
+      | the mirror's certificate is for another host name |
+      | the connection drops halfway through the text     |
+      | the text request answers HTTP 500                 |
+      | the text request answers HTTP 403                 |
+      | the text request answers HTTP 429                 |
+      | the text request answers HTTP 204                 |
 
   @AC11
   Scenario: A mirror that never answers is given up on at the time limit

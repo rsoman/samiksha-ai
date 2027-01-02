@@ -246,6 +246,10 @@ Given("the mirror's certificate is not valid", (world: FetchWorld) => {
   world.options = { trusted: false };
 });
 
+Given("the mirror's certificate is for another host name", (world: FetchWorld) => {
+  world.options = { certificateNames: ["example.com"] };
+});
+
 Given("the connection drops halfway through the text", (world: FetchWorld) => {
   serve(world, TEXT_PATH, cutHalfway(savedFile("pg1342.txt")));
 });
@@ -401,6 +405,10 @@ Then(
     expect(names).toEqual(Array.from({ length: count }, () => name));
   },
 );
+
+Then("only one details request was made", (world: FetchWorld) => {
+  expect(seenPaths(world)).toEqual([DETAILS_PATH]);
+});
 
 Then("the text file is never asked for", (world: FetchWorld) => {
   expect(seenPaths(world)).not.toContain(TEXT_PATH);

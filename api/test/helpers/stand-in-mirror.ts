@@ -79,13 +79,34 @@ export function redirect(location: string | undefined, code = 302): Answer {
   };
 }
 
-/** Redirects the text the given number of times within the mirror, then serves the content. */
-export function redirectedTimes(times: number, content: string | Buffer): Answer {
+/** Redirects a file the given number of times within the mirror, then serves the content. */
+export function redirectedTimes(times: number, content: string | Buffer, path = TEXT_PATH): Answer {
   let seen = 0;
   return (request, response) => {
     seen += 1;
-    const answer = seen <= times ? redirect(`${TEXT_PATH}?hop=${String(seen)}`) : file(content);
+    const answer = seen <= times ? redirect(`${path}?hop=${String(seen)}`) : file(content);
     answer(request, response);
+  };
+}
+
+/** An answer that is held back until the test lets it go. */
+export interface HeldAnswer {
+  readonly answer: Answer;
+  readonly isWaiting: () => boolean;
+  readonly release: () => void;
+}
+
+/** Holds a request back, then answers it as given when the test says so. */
+export function held(answer: Answer): HeldAnswer {
+  let send: (() => void) | undefined;
+  return {
+    answer: (request, response) => {
+      send = () => {
+        answer(request, response);
+      };
+    },
+    isWaiting: () => send !== undefined,
+    release: () => send?.(),
   };
 }
 
@@ -164,13 +185,13 @@ export class StandInMirror {
     });
   }
 
-  /** Starts a mirror that serves the saved files of book 1342. */
-  static async start(): Promise<StandInMirror> {
-    const certificate = await generate([{ name: "commonName", value: "gutenberg.pglaf.org" }], {
+  /** Starts a mirror that serves the saved files of book 1342, with a certificate for the names. */
+  static async start(names: readonly string[] = NAMES): Promise<StandInMirror> {
+    const certificate = await generate([{ name: "commonName", value: names[0] ?? "" }], {
       keyType: "ec",
       algorithm: "sha256",
       extensions: [
-        { name: "subjectAltName", altNames: NAMES.map((value) => ({ type: 2, value })) },
+        { name: "subjectAltName", altNames: names.map((value) => ({ type: 2, value })) },
       ],
     });
     const server = createServer({ key: certificate.private, cert: certificate.cert });
