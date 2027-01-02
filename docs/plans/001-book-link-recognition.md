@@ -22,7 +22,8 @@ Nothing on screen: no page or route calls the check yet. It is one small piece o
 
 ### Choices
 
-- Odd spellings are read as a web browser reads them, as the spec assumes. So `/ebooks/13`, a line break, then `42` is book 1342.
+- Odd spellings are read as a web browser reads them, as the spec assumes.
+- **Not settled:** a line break or tab inside a link. As designed below, `/ebooks/1342`, a line break, then `2` is book 13422. This is asked as a question on the PR, and the plan is finished once it is answered.
 - An invisible character at either end (such as a zero-width space) is refused, even after `?`, because only the four blank characters may be ignored.
 - A bare `@` before the site, with no name or password, is accepted: there is no user name to refuse.
 - An emoji counts as one character towards 2,048.
@@ -147,7 +148,7 @@ No logic is repeated; the book number pattern is written twice, once in each pat
 - **TypeScript:** own error class for an expected failure; named exports and direct imports; no work on import (only constants); core code imports no framework or Node module. `URL` is used as a global: it only reads text, and issue 4 asks for it in the core layer. Outside data is parsed by a schema at the route, which does not exist yet.
 - **NestJS:** the layer table puts rules and domain errors in plain TypeScript core; services would throw domain errors, not `HttpException`. The error filter's mapping of this error to an answer arrives with the route that can throw it.
 - **Vue:** none applies: no web change.
-- **Old breaches in touched code:** none seen in `vitest.config.ts` or `docs/system/architecture.md`.
+- **Old breaches in touched code:** none seen in `vitest.config.ts`, `README.md` or `docs/system/architecture.md`.
 
 ## Parts
 
@@ -163,13 +164,17 @@ No logic is repeated; the book number pattern is written twice, once in each pat
 3. After the four blank characters are removed, a control, format, spacing or unassigned character at either end gets the link refused, also when it follows `?` or `#`.
 4. These are accepted as the link they are read as: a tab or line break inside the link, `\` for `/` in the path, extra slashes after `https:`, full-width or percent-encoded letters in the site name, `/a/../` in the path and a bare `@`. A percent-encoded digit in the book number is refused.
 5. The refusal holds nothing of the reader's text, and the check writes no log.
-6. The architecture page names the `summaries` feature and its link check.
+6. The architecture page and the README say that the link check exists and that no route calls it yet. Neither still says there is no product feature, and the planned Gutenberg adapter no longer lists checking the reader's link.
 
 ## Changes
 
 - New `api/src/summaries/core/book-link.ts`: as under Design.
 - `api/vitest.config.ts`: add `test/steps/book-link.steps.ts` to `setupFiles`.
-- `docs/system/architecture.md`: under the api layers, say that `summaries/core/book-link.ts` is the link check and that no route calls it yet.
+- `docs/system/architecture.md`, three places:
+  - Opening: replace "The skeleton holds no product feature." with "The one product feature built so far is the link check, which no route calls yet."
+  - Under the api layers: add "Today `summaries/core/book-link.ts` is the link check: it turns a reader's link into a book id or a refusal."
+  - Planned work item 3: replace "URL checks limited to Gutenberg hosts and book pages" with "addresses built from the book id that the link check gives, never from the reader's text, and fetching limited to Gutenberg hosts and book pages". The rest of the item stays.
+- `README.md`: replace "This repository holds a skeleton with no product features yet:" with "This repository holds an early build, whose only product feature so far is a check of book links that no route calls yet:".
 - No new dependency, setting, route or ADR.
 
 ## Tests
@@ -192,4 +197,4 @@ No logic is repeated; the book number pattern is written twice, once in each pat
 - Promise 3: a zero-width space after `?x`, a vertical tab before and a null character after are each refused.
 - Promise 4: one case for each accepted spelling, and `/ebooks/%31342` refused.
 - Promise 5: the error for a link holding `secret` has no property containing that word. No test for "writes no log": the module has no logger and imports nothing.
-- Promise 6: no test, because it is a documentation change.
+- Promise 6: no test, because it is a documentation change; the code review reads both pages.
