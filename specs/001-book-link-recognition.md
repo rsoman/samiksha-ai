@@ -43,7 +43,8 @@ the space, the tab, the line feed and the carriage return (the last two are line
   web addresses are normally read (AC2, AC3).
 - Other spellings that a standard reading of web addresses turns into a supported link (for example
   `/ebooks/a/../1342`) are judged by what they turn into. This is safe because the reader's link is
-  never fetched (AC12). This never overrides how a link must start (AC8).
+  never fetched (AC12). This never overrides how a link must start (AC8), or the refusal of a blank
+  or invisible character inside a link (AC3).
 - Checked on 2027-01-02: `https://www.gutenberg.org/ebooks/001342` answers "not found" (HTTP 404) and
   `https://www.gutenberg.org/ebooks/1342` answers with the book page (AC4).
 - Checked on 2027-01-02: the book page `https://www.gutenberg.org/ebooks/1342` links to
@@ -61,8 +62,10 @@ the space, the tab, the line feed and the carriage return (the last two are line
   `http`). (issue #4, What should happen and technical notes; owner, answer 3)
 - **AC3** The link check gives the same answer for a supported link when it has extra text starting
   with `?` or `#`, or blank characters before or after it. No other character is ignored before or
-  after a link, so a non-breaking space there gets the link refused. (owner, answer 2; issue #4,
-  technical notes)
+  after a link, so a non-breaking space there gets the link refused. Once the blank characters
+  before and after the link are removed, a blank character, any other kind of space or an invisible
+  character (such as a zero-width space) before the first `?` or `#` also gets the link refused.
+  (owner, answer 2; issue #4, technical notes; owner, answer 1 on PR 38)
 - **AC4** The link check refuses a link whose book number starts with `0`, so `001342` is not book
   1342 and `0` is not a book, also when only one of the two numbers in a `/cache/epub/` path starts
   with `0`. (owner, answer 4 as changed)
@@ -96,6 +99,8 @@ the space, the tab, the line feed and the carriage return (the last two are line
 - Owner, 2027-01-02: answers 1 to 7 on issue 4.
 - Owner, 2027-01-02: answer 4 changed on issue 4. A book number with leading zeros is refused, not
   read without them. Surrounding spaces, tabs and line breaks stay ignored.
+- Owner, 2027-01-02: answer 1 on PR 38. A link with a line break, tab or invisible character before
+  its first `?` or `#` is refused, not read without it.
 
 ## Proof
 
@@ -107,7 +112,7 @@ full message.
 |---|---|---|
 | AC1 | Give `https://www.gutenberg.org` followed by each of `/ebooks/1342`, `/ebooks/1342/`, `/ebooks/1342.txt.utf-8`, `/cache/epub/1342/pg1342.txt`, `/cache/epub/1342/pg1342-images.html` | Book id 1342 for each |
 | AC2 | Give `/ebooks/84` on `http://gutenberg.org`, `https://www.gutenberg.org:443`, `http://www.gutenberg.org:80` and `HTTPS://WWW.Gutenberg.ORG` | Book id 84 for each |
-| AC3 | Give `https://www.gutenberg.org/ebooks/1342?ref=share#bibrec`, and `https://www.gutenberg.org/ebooks/1342` with, in turn, two spaces before and after, a tab before and after, and a line break (line feed, then carriage return and line feed) after; then with a non-breaking space before it, and with one after it | Book id 1342 for the first four; the two with a non-breaking space are refused |
+| AC3 | Give `https://www.gutenberg.org/ebooks/1342?ref=share#bibrec`, and `https://www.gutenberg.org/ebooks/1342` with, in turn, two spaces before and after, a tab before and after, and a line break (line feed, then carriage return and line feed) after; then with a non-breaking space before it, and with one after it. Then give `https://www.gutenberg.org/ebooks/1342` followed by, in turn, a line feed and `2`, a tab and `2`, and a line feed and `?ref=share`; then `/ebooks/1342` on `https://www.gutenberg.org` with a soft hyphen typed inside `gutenberg`; then `https://www.gutenberg.org/ebooks/1342?ref=a` followed by a line feed and `2` | Book id 1342 for the first four; the two with a non-breaking space are refused; the next four are refused; then book id 1342 |
 | AC4 | Give, on `https://www.gutenberg.org`, `/ebooks/001342`, `/ebooks/0000000001342`, `/ebooks/0`, `/ebooks/000`, `/cache/epub/001342/pg001342.txt`, `/cache/epub/001342/pg1342.txt` and `/cache/epub/1342/pg001342.txt`; then `/ebooks/1340` | The first seven are refused; then book id 1340 |
 | AC5 | Give, on `https://www.gutenberg.org`, `/ebooks/`, `/ebooks/abc`, `/ebooks/12a`, `/ebooks/1234567890` and `/cache/epub/1342/pg84.txt`; then `/ebooks/123456789` | The first five are refused; then book id 123456789 |
 | AC6 | Give `/ebooks/1342` on `https://example.com`, `https://gutenberg.org.example.com`, `https://mirror.gutenberg.org`, `https://www.gutenberg.org.` and `https://127.0.0.1` | Each refused |
