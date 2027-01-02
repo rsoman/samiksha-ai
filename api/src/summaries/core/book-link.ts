@@ -29,7 +29,7 @@ export class UnsupportedBookLinkError extends Error {
   }
 }
 
-/** Says whether a space or an unseen character sits where it could change the address. */
+/** Says whether a space or an unseen character sits in the address part or at the very end. */
 function hasHiddenCharacter(text: string): boolean {
   const addressPart = text.split(END_OF_ADDRESS_PART, 1)[0] ?? "";
   // Array.from keeps a character such as an emoji whole.
