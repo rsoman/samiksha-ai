@@ -146,6 +146,7 @@ Feature: Recognise a supported Project Gutenberg book link
       | https://someone:secret@www.gutenberg.org/ebooks/1342  |
       | https://www.gutenberg.org:8080/ebooks/1342            |
       | https://www.gutenberg.org:80/ebooks/1342              |
+      | http://www.gutenberg.org:443/ebooks/1342              |
 
   @AC10
   Scenario: A link of exactly 2,048 characters is accepted
