@@ -209,10 +209,6 @@ The three messages are the spec's, word for word. `AppModule` keeps `validationS
 
 Each part has one job. The two files share one download path, so no safety rule is written twice. Another source of books is a new `BookMirror`; a new setting or rule changes one file. `HostResolver` and `HttpsClient` exist so tests can replace the two outside systems (name lookup and network) while everything else runs for real.
 
-## Redesigned parts
-
-- P6: the author line joined with no limit of its own (only the file's size was limited) is replaced by a length added up before joining, refused past 10,000 characters.
-
 ## What could break it
 
 | Future change | What would break | How likely, and known from | Handled? |
@@ -322,3 +318,7 @@ Helpers: `test/helpers/stand-in-mirror.ts` is a local HTTPS server with a `selfs
 - Promise 8: a logger fake (outside output) receives one warning with id, file and reason and no book text.
 - Promise 9: a resolver that never answers fails at the limit, and one that answers after it leads to no request; a `101` upgrade answer ends at the limit as `content-unavailable`.
 - Promise 10: no test, because it is documentation; the code review reads the pages.
+
+## Redesigned parts
+
+- P6: the author line joined with no limit of its own (only the file's size was limited) is replaced by a length added up before joining, refused past 10,000 characters.
