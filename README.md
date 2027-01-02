@@ -3,8 +3,9 @@
 Samiksha AI is an AI-powered book discovery companion that introduces readers to public-domain
 books through concise, insightful descriptions.
 
-This repository holds a skeleton with no product features yet: a Vue 3 web app in `web/` and a
-NestJS api in `api/`. What the product must do is in
+This repository holds an early build, whose only product feature so far is a check of book links
+that no route calls yet: a Vue 3 web app in `web/` and a NestJS api in `api/`. What the product
+must do is in
 [docs/requirements/prd.md](docs/requirements/prd.md), how it is built in
 [docs/system/architecture.md](docs/system/architecture.md), and why in [docs/adr/](docs/adr/).
 
@@ -43,4 +44,4 @@ To run one test file and write a JUnit report:
 npx vitest run tests/app.feature --reporter=junit --outputFile=report.xml
 ```
 
-In `api/`, the feature file is `test/health.feature`.
+In `api/`, the feature files are in `test/`.
