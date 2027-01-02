@@ -82,7 +82,8 @@ A cache hit sends `verifying-url`, `checking-cache`, `completing-summary`, then 
 }
 ```
 
-`author` is `null` when Gutenberg does not give one. Sections follow PRD section 4.5 and may be
+`author` is `null` when Gutenberg does not give one (the book fetch gives an empty author, and the
+route sends it as `null`). Sections follow PRD section 4.5 and may be
 left out when they add nothing. No storage detail (bucket, object key, cache key) is sent.
 
 ### `error`
@@ -94,7 +95,7 @@ left out when they add nothing. No storage detail (bucket, object key, cache key
 | `code` | Meaning | `retryable` |
 |---|---|---|
 | `invalid-url` | not a recognised Project Gutenberg book URL | no |
-| `book-not-found` | Gutenberg has no such book | no |
+| `book-not-found` | Gutenberg has no such book, or it is not marked public domain in the USA | no |
 | `content-unavailable` | the book text could not be fetched | yes |
 | `extraction-failed` | the text could not be prepared | no |
 | `book-too-large` | the book is over the configured limits | no |
