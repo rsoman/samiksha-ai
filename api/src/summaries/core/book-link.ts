@@ -3,6 +3,10 @@ const BLANKS_AT_THE_ENDS = /^[ \t\n\r]+|[ \t\n\r]+$/g;
 // A character a reader cannot see: a space of any kind, a control or format
 // character, or one that is drawn as nothing.
 const HIDDEN_CHARACTER = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}]/u;
+// A whole emoji at the end of the text. Some emoji, such as a red heart or a flag, end in a part
+// that is drawn as nothing on its own. Built from text, because the type check's language level
+// does not allow the "v" flag in a written pattern.
+const EMOJI_AT_THE_END = new RegExp("\\p{RGI_Emoji}$", "v");
 // The address part of a link ends at the first ? or #.
 const END_OF_ADDRESS_PART = /[?#]/;
 const WEB_ADDRESS_START = /^https?:\/\//i;
@@ -32,9 +36,9 @@ export class UnsupportedBookLinkError extends Error {
 /** Says whether a space or an unseen character sits in the address part or at the very end. */
 function hasHiddenCharacter(text: string): boolean {
   const addressPart = text.split(END_OF_ADDRESS_PART, 1)[0] ?? "";
-  // Array.from keeps a character such as an emoji whole.
   const lastCharacter = Array.from(text).at(-1) ?? "";
-  return HIDDEN_CHARACTER.test(addressPart) || HIDDEN_CHARACTER.test(lastCharacter);
+  const endsUnseen = HIDDEN_CHARACTER.test(lastCharacter) && !EMOJI_AT_THE_END.test(text);
+  return HIDDEN_CHARACTER.test(addressPart) || endsUnseen;
 }
 
 /** Reads a reader's text as a web address, or returns null if it may not be read as one. */
