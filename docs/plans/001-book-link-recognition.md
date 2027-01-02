@@ -19,15 +19,16 @@ The api cannot yet tell a book link from any other text. Given `https://www.gute
 
 ### What you see, risk and pay
 
-Nothing on screen: no page or route calls the check yet. It is one small piece of code with tests, with no new dependency and no running cost. A link that an email program wrapped onto two lines is refused. The main risk is accepting an odd spelling you did not expect. That cannot make the app fetch a reader's address, because only the book number leaves the check.
+Nothing on screen: no page or route calls the check yet. It is one small piece of code with tests, with no new dependency and no running cost. A link that an email program wrapped onto two lines is refused. The main risk is accepting an unexpected spelling. Only the book number leaves the check, so the app never fetches a reader's address.
 
 ### Choices
 
-- A space, tab, line break or invisible character before the first `?` or `#` gets the link refused (your answer 1), so `/ebooks/1342`, a line break, then `2` is no longer book 13422. This changes AC3: please approve the spec again.
+- A space, tab, line break or invisible character before the first `?` or `#` gets the link refused (your answer 1), so `/ebooks/1342`, a line break, then `2` is no longer book 13422.
 - Other odd spellings are read as a web browser reads them, as the spec assumes. That includes a hidden character written out in the site name as a `%` code.
 - An invisible character at the very end is refused, even after `?`, because only the four blank characters may be ignored.
-- A bare `@` before the site, with no name or password, is accepted: there is no user name to refuse.
+- A bare `@` before the site is accepted: it names no user.
 - An emoji counts as one character towards 2,048.
+- The README will say where the api's scenario files are, not name each (your answer 3).
 
 ### Not tried
 
@@ -55,6 +56,12 @@ flowchart TD
 ```
 
 The order matters. The length is checked first, so no later pattern runs on unbounded text. The start is checked on the text, before parsing, because the address reader would repair `https:www.gutenberg.org` into a supported link. The hidden character check also runs before parsing, because the reader silently deletes every tab and line break, drops control characters at the ends and ignores some invisible characters in the site name.
+
+### Documentation updates
+
+One job: no sentence of the README or the system pages is false after the change. A sentence about a set of files says which folder holds them (`test/`), not their names, so a new file does not make it wrong. Specs, plans and ADRs are records and are not part of this.
+
+Found by searching the repository outside the lockfiles for `skeleton`, `no product`, `built`, `Planned`, `.feature`, `health`, `test/` and `link check`: the three places on the architecture page and the two in the README listed under Changes. Left as they are, because they stay true: "the skeleton has no cache code yet" and "no summary route yet", the product pages' `planned` status (the harness sets `built`), and the descriptions in `health.feature` and `app.feature`, which are about the skeleton itself.
 
 ## Approaches
 
@@ -165,6 +172,7 @@ No logic is repeated; the book number pattern is written twice, once in each pat
 |---|---|---|---|---|
 | `readBookId` | link text to book id | fetch, log, store or return the text | a number, or `UnsupportedBookLinkError` | none between operating systems |
 | `UnsupportedBookLinkError` | the one refusal | carry the reader's text or a reason | `code`, `retryable`, `message` | none |
+| Documentation updates | keep the README and the architecture page true | name single test files, or edit specs, plans or ADRs | nothing | none |
 
 ## Promises
 
@@ -173,7 +181,7 @@ No logic is repeated; the book number pattern is written twice, once in each pat
 3. After the four blank characters are removed, a character matched by `HIDDEN_CHARACTER` (any space, control, format, private use or unassigned character, or one drawn as nothing) gets the link refused when it is anywhere before the first `?` or `#`, or is the last character of the text. Elsewhere after `?` or `#` it is ignored.
 4. These are accepted as the link they are read as: `\` for `/` in the path, extra slashes after `https:`, full-width letters or percent-encoded characters that the reader turns into a supported site name (a percent-encoded soft hyphen included), `/a/../` in the path and a bare `@`. A percent-encoded digit or line break in the book number is refused.
 5. The refusal holds nothing of the reader's text, and the check writes no log.
-6. The architecture page and the README say that the link check exists and that no route calls it yet. Neither still says there is no product feature, and the planned Gutenberg adapter no longer lists checking the reader's link.
+6. The architecture page and the README say that the link check exists and that no route calls it yet. Neither still says there is no product feature, the planned Gutenberg adapter no longer lists checking the reader's link, and the README says where the api's feature files are instead of naming one.
 
 ## Changes
 
@@ -183,9 +191,13 @@ No logic is repeated; the book number pattern is written twice, once in each pat
   - Opening: replace "The skeleton holds no product feature." with "The one product feature built so far is the link check, which no route calls yet."
   - Under the api layers: add "Today `summaries/core/book-link.ts` is the link check: it turns a reader's link into a book id or a refusal."
   - Planned work item 3: replace "URL checks limited to Gutenberg hosts and book pages" with "addresses built from the book id that the link check gives, never from the reader's text, and fetching limited to Gutenberg hosts and book pages". The rest of the item stays.
-- `README.md`: replace "This repository holds a skeleton with no product features yet:" with "This repository holds an early build, whose only product feature so far is a check of book links that no route calls yet:".
-- Already changed by this plan run: spec 001 (AC3, its proof row, the assumption about other spellings and Decisions) and LINK-2 in `docs/product/book-links.md` now say that a hidden character inside a link gets it refused.
+- `README.md`: replace "This repository holds a skeleton with no product features yet:" with "This repository holds an early build, whose only product feature so far is a check of book links that no route calls yet:". Replace "In `api/`, the feature file is `test/health.feature`." with "In `api/`, the feature files are in `test/`."
+- Already changed by an earlier plan run: spec 001 (AC3, its proof row, the assumption about other spellings and Decisions) and LINK-2 in `docs/product/book-links.md` now say that a hidden character inside a link gets it refused.
 - No new dependency, setting, route or ADR.
+
+## Redesigned parts
+
+- P3: a fixed list of sentences to reword, with files named one by one, is replaced by one aim (nothing in the README or system pages is false after the change), a search for it, and wording that says where test files are.
 
 ## Tests
 
