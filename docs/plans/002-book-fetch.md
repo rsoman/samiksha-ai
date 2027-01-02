@@ -6,7 +6,7 @@ Technical plan for [spec 002](../../specs/002-book-fetch.md).
 
 ### The problem
 
-The api cannot fetch anything. It knows a link means book 1342, but cannot get the text of Pride and Prejudice, its title or its author. Fetching carelessly could also let an outsider steer the app into your own network.
+The api knows a link means book 1342, but cannot get the text, title or author of Pride and Prejudice. Fetching carelessly could also let an outsider steer the app into your network.
 
 ### How it will work
 
@@ -17,7 +17,7 @@ The api cannot fetch anything. It knows a link means book 1342, but cannot get t
 
 ### What you see, risk and pay
 
-Nothing on screen: no route calls this yet. No running cost. You get three optional settings. The main risk is that the real mirror answers differently from what the tests imitate, so books fail to fetch although tests pass.
+Nothing on screen yet. No running cost. Three optional settings. Main risk: the real mirror differs from what the tests imitate, so books fail although tests pass.
 
 ### Choices
 
@@ -25,12 +25,12 @@ Nothing on screen: no route calls this yet. No running cost. You get three optio
 - One new package, `saxes`, reads the details file strictly. A test-only package, `selfsigned`, makes a throwaway certificate.
 - Each failed fetch writes one log line with the reason, so you can find the cause. The reader's failure carries none of it.
 - An answer that does not show where it ends, or is packed in a way the app does not undo, is refused.
-- A details file nested over 64 levels is refused: a crafted one could freeze the app.
-- NestJS puts the setting's name and a colon before each start-up sentence of yours, and `Config validation error:` before the first line.
+- A details file nested over 64 levels, or with an author line over 10,000 characters (hundreds of names), is refused: a crafted one could freeze or crash the app. The author limit is your answer 3; AC8 now says it, so you approve the spec again.
+- Each start-up sentence has the setting's name before it, and the first line starts `Config validation error:`.
 
 ### Not tried
 
-This run cannot reach the mirror. Untried:
+This run cannot reach the mirror.
 
 - The layout of the real details file. If it differs, books are refused until the reader of that file is fixed. Tests use files written from memory of the format; you can commit the two real files for book 1342 to `api/test/fixtures/` instead.
 - That the mirror states a length or sends in chunks, and compresses only with gzip. Otherwise every fetch fails until the rule is changed.
@@ -189,8 +189,10 @@ Headers: `user-agent: Samiksha-AI/0.1 (+https://github.com/rsoman/samiksha-ai)` 
 2. Read with `new SaxesParser({ xmlns: true })` into a small tree (namespace, local name, attributes, children, text including CDATA). Any parser error: `null`. An element nested deeper than 64 stops the parser there (the open-tag handler throws): `null`. The parser's work grows with the square of the depth, and it runs outside the time limit.
 3. The root must be `rdf:RDF`, with exactly one `pgterms:ebook` child, whose `rdf:about` is `ebooks/<id>`.
 4. `rights`: the text of each `dcterms:rights` child of the ebook. `title`: the first `dcterms:title` child, else `""`.
-5. `author`: for each `dcterms:creator` child in order, the `pgterms:name` of its nested `pgterms:agent`, or of the agent whose `rdf:about` equals the creator's `rdf:resource`, wherever it is in the file, found in a map of agents by `rdf:about` filled during the one read (no search per creator). Skip a creator with no name. Join with `; `.
+5. `author`: the one read fills a map from each `pgterms:agent`'s `rdf:about` to its first `pgterms:name` (the name, not the element; the first agent with an address wins). For each `dcterms:creator` child in order, take the name of its nested `pgterms:agent`, else the mapped name for its `rdf:resource`; nothing is searched per creator. Skip a creator with no name or an empty one. Add up the length as the names are taken (2 more for each `; `) and return `null` as soon as it passes `MAXIMUM_AUTHOR_CHARACTERS` (10,000, as `string.length` counts). Join with `; ` only after that, so a longer line is never built.
 6. Return `bookDetailsSchema.parse(...)`.
+
+The rule for what comes out: each piece of text in the file is used at most once, so no output can be larger than the file, with one exception, a name reached by reference, which can repeat. The author line is therefore the one output with a limit of its own.
 
 Text is kept exactly as written, with no trimming. Namespaces: `rdf` `http://www.w3.org/1999/02/22-rdf-syntax-ns#`, `dcterms` `http://purl.org/dc/terms/`, `pgterms` `http://www.gutenberg.org/2009/pgterms/`.
 
@@ -207,6 +209,10 @@ The three messages are the spec's, word for word. `AppModule` keeps `validationS
 
 Each part has one job. The two files share one download path, so no safety rule is written twice. Another source of books is a new `BookMirror`; a new setting or rule changes one file. `HostResolver` and `HttpsClient` exist so tests can replace the two outside systems (name lookup and network) while everything else runs for real.
 
+## Redesigned parts
+
+- P6: the author line joined with no limit of its own (only the file's size was limited) is replaced by a length added up before joining, refused past 10,000 characters.
+
 ## What could break it
 
 | Future change | What would break | How likely, and known from | Handled? |
@@ -217,6 +223,7 @@ Each part has one job. The two files share one download path, so no safety rule 
 | The host is IPv6-only and translates addresses (NAT64) | Every fetch is refused | Low: ADR 0004's Lambda default has IPv4 | Accepted: translated addresses are reserved ones |
 | Outside calls must go through a proxy | Nothing connects | Low: no such plan in the ADRs | Accepted |
 | The route must stop a fetch when the reader leaves | `fetch` takes no signal | Certain, out of scope (spec) | An added parameter, joined to the timer's signal |
+| A real book's author line passes 10,000 characters | That book is `content-unavailable` | Very low: translators and editors are not counted, and hundreds of authors would be needed | The log names the file; the limit is one number |
 | Real details files nest deeper than 64 | Every book is refused | Very low: about six levels, from memory of the format | The limit is one number in one file |
 | New reserved address ranges | One might be treated as public | Low for IPv4; new IPv6 ranges inside 2000::/3 are rare | Accepted: a list in one file |
 | Many fetches at once with a 20 MB limit | Memory runs short | Low: one request per Lambda instance | Accepted |
@@ -248,7 +255,7 @@ Each part has one job. The two files share one download path, so no safety rule 
 |---|---|---|---|---|
 | `BookFetchService` | order the fetch and apply the rights rule | know addresses or HTTP | `Book` or a `BookFetchError` | none |
 | `BookMirror` / `GutenbergMirror` | name the two files and translate failures | connect itself | `BookDetails`, text | none |
-| `readDetailsFile` | details bytes to `BookDetails` | fetch or log | details or `null` | none |
+| `readDetailsFile` | details bytes to `BookDetails` | fetch, log, or build an author line over the limit | details or `null` | none |
 | `MirrorDownloader` | one file within the safety rules | know what the file means | bytes or `MirrorFailure` | none |
 | `isPublicAddress` | say whether an address is public | look names up | true or false | IPv4 and IPv6 rules |
 | `HostResolver` | name to addresses | judge them | addresses | the operating system's lookup, including its order |
@@ -264,7 +271,7 @@ Each part has one job. The two files share one download path, so no safety rule 
 3. Public means the address rule above. A name with no address is `content-unavailable`. Mapped and translated IPv6 forms are refused even when they carry a public IPv4 address.
 4. Each request opens a new connection to checked addresses only, never an earlier request's, trying the next address when one does not answer. No proxy variable is used.
 5. Gzip is asked for. An answer is read only when its transfer encoding is absent or exactly `chunked` and its content encoding is absent, `identity` or gzip; without chunks it must state a length. Anything else is `content-unavailable`.
-6. A details file is usable only if it is UTF-8, well-formed, nested at most 64 deep, defines no entity of its own that it uses, and describes exactly one book, the one asked for. The rights text must match exactly. An author given by reference is found.
+6. A details file is usable only if it is UTF-8, well-formed, nested at most 64 deep, defines no entity of its own that it uses, and describes exactly one book, the one asked for. The rights text must match exactly. An author given by reference is found. The author line, `; ` included, is at most 10,000 characters.
 7. A number setting is digits only. The mirror setting starts with `https://` and is kept without a final `/`. Each start-up line is the setting's name, a colon and the spec's sentence; the first line of the message has `Config validation error: ` before that.
 8. Each failed download or unusable details file writes one warning with the book id, the file and the reason, never file content.
 9. The time limit covers all the work of fetching one file, from the name lookup to the last byte, and ends it however the mirror or Node behaves.
@@ -295,7 +302,7 @@ Helpers: `test/helpers/stand-in-mirror.ts` is a local HTTPS server with a `selfs
 - AC5: no title gives `""`.
 - AC6: copyrighted and no rights statement give not found, one request.
 - AC7: 404 and 410 on details, 404 on text.
-- AC8: HTML page, book 84's file, an endless file (server sees the connection closed), 1,048,576 and 1,048,577 bytes.
+- AC8: HTML page, book 84's file, an endless file (server sees the connection closed), 1,048,576 and 1,048,577 bytes; author lines of exactly 10,000 and 10,001 characters; a 500,000-character name pointed to 14,000 times (under 1 MB). Each refusal asks for no text file.
 - AC9: both limits at and one over; an endless text.
 - AC10: closed port, untrusted certificate, cut halfway, 500, 403, 429, 204.
 - AC11: never answers, drips bytes, and answers `101 Switching Protocols` with an `Upgrade` header and stays open; each fails at 5 seconds and not before.
@@ -309,7 +316,8 @@ Helpers: `test/helpers/stand-in-mirror.ts` is a local HTTPS server with a `selfs
 - Promise 3: `isPublicAddress` on one address in each range, its public neighbours, `::ffff:8.8.8.8`, `64:ff9b::808:808`, and non-addresses; an empty lookup.
 - Promise 4: `NodeHttpsClient` reaches the local server under the name `mirror.invalid` with only the given addresses, moves past a dead first one, and ignores `HTTPS_PROXY`. Two requests in a row make two connections at the stand-in server, which keeps connections open; so does one fetch of a book (details and text).
 - Promise 5: gzip read and counted after decompression, and `chunked` in any letter case read; cut gzip, `br`, `Transfer-Encoding: gzip, chunked` (also sent as two headers), `chunked, gzip`, two gzip content encodings and a close-delimited answer fail.
-- Promise 6: invalid UTF-8, broken XML, a used custom entity, two ebooks, rights with extra text, an author by reference; an otherwise valid file is read with an element 64 deep and refused with one 65 deep.
+- Promise 6: invalid UTF-8, broken XML, a used custom entity, two ebooks, rights with extra text, an author by reference; an otherwise valid file is read with an element 64 deep and refused with one 65 deep, and 100,000 unclosed nested elements are refused within the test's time limit (a depth check made after parsing would not be).
+- Promise 6, author line: 10,000 is read and 10,001 refused, for one long name, for many nested agents and for one agent pointed to many times; many pointers to an agent with an empty name give an empty author.
 - Promise 7: `0x19000`, `2e5` and `" 200000"` refused; `https:host` and a leading space refused; a final `/` removed; the whole start-up message with three wrong settings, prefix included, and with one.
 - Promise 8: a logger fake (outside output) receives one warning with id, file and reason and no book text.
 - Promise 9: a resolver that never answers fails at the limit, and one that answers after it leads to no request; a `101` upgrade answer ends at the limit as `content-unavailable`.

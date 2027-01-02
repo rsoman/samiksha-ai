@@ -87,9 +87,11 @@ loopback, link-local, internal or reserved, in IPv4 or IPv6, however it is writt
   `book-not-found`. When that file is the details file, the text file is not asked for. (issue #5,
   What should happen)
 - **AC8** The book fetch answers `content-unavailable` and does not ask for the text file when the
-  details file cannot be used: it cannot be read as a details file, it describes another book, or it
-  is larger than 1 MB. It stops reading such a large file as soon as more than 1 MB has arrived.
-  (owner, answers 4 and 10)
+  details file cannot be used: it cannot be read as a details file, it describes another book, it
+  is larger than 1 MB, or its author (AC4) would be longer than 10,000 characters, each `; `
+  included (a rare character such as an emoji counts as two). It stops reading such a large file as
+  soon as more than 1 MB has arrived. (owner, answers 4 and 10; the author limit: owner, answer 3
+  on PR 50)
 - **AC9** The book fetch accepts a text file of exactly the size limit and answers `book-too-large`
   for a larger one, stopping reading as soon as more than the limit has arrived. The limit is the
   setting `GUTENBERG_MAX_BOOK_BYTES`, 4,194,304 bytes when not set. (issue #5, What should happen,
@@ -156,7 +158,7 @@ serves saved Gutenberg files, unless the row says otherwise. The tester can see 
 | AC5 | Serve a details file with the public-domain statement and no title | The book, with an empty title |
 | AC6 | Serve a details file whose rights statement says the book is copyrighted; then one with no rights statement | `book-not-found` both times; the text file is never asked for |
 | AC7 | Answer the details request with 404, then 410; then serve the details file and answer the text request with 404 | `book-not-found` each time; in the first two cases the text file is never asked for |
-| AC8 | Serve, in place of the details file, an HTML error page; then the details file of book 84; then a details file that never ends; then the saved details file padded to 1,048,576 bytes, and to 1,048,577 bytes | `content-unavailable` for the first three, the text file is never asked for, and the endless one stops just past 1 MB; then the book; then `content-unavailable` with the text file never asked for |
+| AC8 | Serve, in place of the details file, an HTML error page; then the details file of book 84; then a details file that never ends; then the saved details file padded to 1,048,576 bytes, and to 1,048,577 bytes; then details files whose author would be 10,000 and 10,001 characters; then one under 1 MB that names a 500,000-character author once and points to it 14,000 times | `content-unavailable` for the first three, the text file is never asked for, and the endless one stops just past 1 MB; then the book; then `content-unavailable` with the text file never asked for; then the book; then `content-unavailable` twice with the text file never asked for |
 | AC9 | With the limit set to 102400, serve a text of 102,400 bytes; then 102,401 bytes; then a text that never ends. Repeat the first two with no setting and 4,194,304 and 4,194,305 bytes | The book; `book-too-large`; `book-too-large` with reading stopped just past the limit; the book; `book-too-large` |
 | AC10 | Refuse the connection; present an invalid certificate; drop the connection halfway through the text; answer HTTP 500, 403, 429 and 204 | `content-unavailable` each time |
 | AC11 | With the limit set to 5 seconds, never answer; then send the text a few bytes each second for 10 seconds (the test controls the clock) | `content-unavailable` at 5 seconds both times |
