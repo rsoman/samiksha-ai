@@ -29,9 +29,9 @@ Nothing on screen: no page or route calls the check yet. It is one small piece o
 
 ### Not tried
 
-- The trial ran on Node 26, not the project's Node 24. If 24 reads an odd link differently, a test fails or that odd link gets a different answer.
-- The project's lint and type check have not run on this design. A complaint would mean small rewording of the code, not a new design.
-- Two step files for scenarios in one test run. If they clash, the test setup needs adjusting.
+A throwaway copy of the design passed lint, type check and, on Node 24, sample links and a second scenario step file. Left untried:
+
+- The project's test compiler, which would not load in the trial folder. If the new files upset it, the test setup needs adjusting.
 
 ## Build sheet
 
